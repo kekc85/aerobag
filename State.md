@@ -341,3 +341,8 @@
   * Обновлены `transferPredictionToPreliminary`, `tailSelect`, `calculatePrediction`, `syncFlightTimesWithAeroPlan` и `openWbLoadsheet` в AeroBag (передача `max_zfw`, `max_tow`, `max_law`, `dow`, `doi`, `crew`, синхронизация с `aeroplan_shift_journal_active_flights` без залипания чужих данных);
   * В `loadsheet/index.html` добавлена функция `lookupAndApplyAircraftWb`: загрузка `fleet_wb.json` выполняется по одному борту без требования `curCrew`, добавлено реактивное обновление при смене `A/C Reg` / `Crew`;
   * В `FlightRow.jsx` добавлено довычисление W&B при открытии AeroBag/Loadsheet; в `deploy.yml` ветки `plan_2` добавлена синхронизация `loadsheet_test`.
+- Две постоянные кнопки навигации в Loadsheet («📋 AeroPlan» и «🧳 AeroBag») (21.11.2026):
+  * В `Parser Aviabit/loadsheet/index.html` вместо одной скрытой кнопки «↩ Назад» (`#btnBackToOrigin`) добавлены постоянные кнопки `#btnGoToAeroPlan` и `#btnGoToAeroBag`.
+  * Кнопка «AeroPlan» возвращает в соответствующий контур (`plan_2` / `plan` / `localhost`) с учетом вложенного `return_url` из AeroBag; кнопка «AeroBag» переносит в `aerobag-test` / `aerobag` с пробросом актуальных параметров рейса с бланка.
+- Доработка сквозного проброса в LoadSheet (24.11.2026):
+  * `app.js`: в `currentIncomingFlightData`, `lookupFleetWb`, `checkIncomingFlightParameters` и `openWbLoadsheet` добавлена передача кода авиакомпании (`N4`/`EO`, `flight_full`), расчёт `to_fuel = Block - Taxi` (`fuel_block`, `fuel_taxi`) и суммирование взрослых пассажиров `M + F -> pax_m`, `pax_f = '0'`.
