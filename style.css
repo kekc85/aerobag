@@ -8697,3 +8697,308 @@ body.light-theme .cpt-section-boundary td,
 html.light-theme .cpt-section-boundary td {
     border-bottom: 2.5px solid #0284c7 !important;
 }
+
+/* ==========================================================================
+   УПРАВЛЕНИЕ ПАЛЕТАМИ ШИРОКОФЮЗЕЛЯЖНЫХ ВС (11 и PMC/PAG 12P..42P)
+   ========================================================================== */
+
+.bulk-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.btn-toggle-pallets {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: rgba(168, 85, 247, 0.14);
+    border: 1px solid rgba(168, 85, 247, 0.45);
+    color: #d8b4fe;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-toggle-pallets:hover {
+    background: rgba(168, 85, 247, 0.25);
+    border-color: #c084fc;
+    box-shadow: 0 0 8px rgba(168, 85, 247, 0.35);
+}
+
+.btn-toggle-pallets.has-active {
+    background: rgba(168, 85, 247, 0.28);
+    border-color: #c084fc;
+    color: #f3e8ff;
+    box-shadow: 0 0 8px rgba(168, 85, 247, 0.35);
+}
+
+.btn-toggle-pallets.active {
+    background: rgba(168, 85, 247, 0.36);
+    border-color: #d8b4fe;
+    color: #ffffff;
+}
+
+body.light-theme .btn-toggle-pallets,
+html.light-theme .btn-toggle-pallets {
+    background: #f3e8ff;
+    border-color: #a855f7;
+    color: #7e22ce;
+}
+
+body.light-theme .btn-toggle-pallets:hover,
+html.light-theme .btn-toggle-pallets:hover {
+    background: #e9d5ff;
+    box-shadow: 0 0 6px rgba(147, 51, 234, 0.25);
+}
+
+body.light-theme .btn-toggle-pallets.has-active,
+html.light-theme .btn-toggle-pallets.has-active,
+body.light-theme .btn-toggle-pallets.active,
+html.light-theme .btn-toggle-pallets.active {
+    background: #7e22ce;
+    border-color: #6b21a8;
+    color: #ffffff;
+}
+
+/* Выдвижная панель выбора палет PMC/PAG */
+.bulk-pallets-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding: 6px 10px;
+    background: rgba(12, 24, 48, 0.9);
+    border-top: 1px solid rgba(168, 85, 247, 0.35);
+    border-bottom: 1px solid rgba(168, 85, 247, 0.35);
+}
+
+body.light-theme .bulk-pallets-panel,
+html.light-theme .bulk-pallets-panel {
+    background: #faf5ff;
+    border-top: 1px solid #d8b4fe;
+    border-bottom: 1px solid #d8b4fe;
+}
+
+.bulk-pallets-groups {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+}
+
+.pallet-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.pallet-group-label {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    margin-right: 2px;
+    opacity: 0.9;
+}
+
+.pallet-group-label.lbl-fwd {
+    color: #ffd700;
+}
+
+.pallet-group-label.lbl-aft {
+    color: #00f0ff;
+}
+
+body.light-theme .pallet-group-label.lbl-fwd,
+html.light-theme .pallet-group-label.lbl-fwd {
+    color: #d97706;
+}
+
+body.light-theme .pallet-group-label.lbl-aft,
+html.light-theme .pallet-group-label.lbl-aft {
+    color: #0284c7;
+}
+
+.pallet-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #cbd5e1;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.pallet-chip:hover {
+    background: rgba(168, 85, 247, 0.22);
+    border-color: rgba(192, 132, 252, 0.8);
+    color: #ffffff;
+}
+
+.pallet-chip.active {
+    background: rgba(168, 85, 247, 0.38);
+    border-color: #c084fc;
+    color: #ffffff;
+    box-shadow: 0 0 8px rgba(168, 85, 247, 0.45);
+}
+
+body.light-theme .pallet-chip,
+html.light-theme .pallet-chip {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #334155;
+}
+
+body.light-theme .pallet-chip:hover,
+html.light-theme .pallet-chip:hover {
+    background: #f3e8ff;
+    border-color: #a855f7;
+    color: #6b21a8;
+}
+
+body.light-theme .pallet-chip.active,
+html.light-theme .pallet-chip.active {
+    background: #7e22ce;
+    border-color: #6b21a8;
+    color: #ffffff;
+    box-shadow: 0 1px 4px rgba(126, 34, 206, 0.35);
+}
+
+.btn-reset-pallets {
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-reset-pallets:hover {
+    background: rgba(239, 68, 68, 0.28);
+    color: #ffffff;
+}
+
+body.light-theme .btn-reset-pallets,
+html.light-theme .btn-reset-pallets {
+    background: #fee2e2;
+    border-color: #ef4444;
+    color: #b91c1c;
+}
+
+/* Ячейка ОТСЕК с кнопками объединения/разделения палет */
+.cpt-cell-inner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 100%;
+}
+
+.btn-cpt-inline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    line-height: 1;
+    font-weight: 700;
+    background: rgba(148, 163, 184, 0.12);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    color: #94a3b8;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+}
+
+.btn-cpt-inline:hover {
+    background: rgba(0, 240, 255, 0.2);
+    border-color: #00f0ff;
+    color: #ffffff;
+}
+
+.btn-cpt-inline.btn-cpt-unmerge:hover {
+    background: rgba(255, 215, 0, 0.2);
+    border-color: #ffd700;
+    color: #ffd700;
+}
+
+.btn-cpt-inline.btn-cpt-remove-p:hover {
+    background: rgba(239, 68, 68, 0.25);
+    border-color: #f87171;
+    color: #fca5a5;
+}
+
+body.light-theme .btn-cpt-inline,
+html.light-theme .btn-cpt-inline {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #475569;
+}
+
+body.light-theme .btn-cpt-inline:hover,
+html.light-theme .btn-cpt-inline:hover {
+    background: #e0f2fe;
+    border-color: #0284c7;
+    color: #0369a1;
+}
+
+body.light-theme .btn-cpt-inline.btn-cpt-remove-p:hover,
+html.light-theme .btn-cpt-inline.btn-cpt-remove-p:hover {
+    background: #fee2e2;
+    border-color: #ef4444;
+    color: #b91c1c;
+}
+
+.cpt-pallet-badge,
+.cpt-pallet-p-badge {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: var(--font-mono);
+}
+
+.cpt-pallet-badge {
+    background: rgba(0, 240, 255, 0.14);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+}
+
+.cpt-pallet-p-badge {
+    background: rgba(168, 85, 247, 0.22);
+    border: 1px solid rgba(192, 132, 252, 0.65);
+    color: #e9d5ff !important;
+}
+
+body.light-theme .cpt-pallet-badge,
+html.light-theme .cpt-pallet-badge {
+    background: #e0f2fe;
+    border-color: #38bdf8;
+}
+
+body.light-theme .cpt-pallet-p-badge,
+html.light-theme .cpt-pallet-p-badge {
+    background: #f3e8ff;
+    border-color: #a855f7;
+    color: #7e22ce !important;
+}

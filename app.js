@@ -1,5 +1,5 @@
 // Версия приложения AeroBag Predictor
-const APP_VERSION = 'v12.2.37';
+const APP_VERSION = 'v12.2.38';
 const APP_BUILD_DATE = '03.12.2026';
 
 // Глобальное состояние
@@ -2349,6 +2349,21 @@ let currentCompartmentsState = [];
 // КОНФИГУРАЦИЯ БАГАЖНЫХ ОТСЕКОВ ПО БОРТОВЫМ НОМЕРАМ ФЛОТА (FLEET MAPPING)
 // ==========================================================================
 
+// Конфигурация палетных позиций (объединение пар L/R и большие палеты PMC/PAG с перекрытиями) для A330-200
+const A330_200_PALLET_CONFIG = {
+    allowPairMerge: true,
+    palletsP: [
+        { code: '12P', sec: 'FWD', anchorRow: '12', overlaps: ['12', '12L', '12R', '13', '13L', '13R'] },
+        { code: '13P', sec: 'FWD', anchorRow: '13', overlaps: ['13', '13L', '13R', '14', '14L', '14R'] },
+        { code: '21P', sec: 'FWD', anchorRow: '21', overlaps: ['21', '21L', '21R', '22', '22L', '22R'] },
+        { code: '22P', sec: 'FWD', anchorRow: '22', overlaps: ['22', '22L', '22R', '23', '23L', '23R'] },
+        { code: '31P', sec: 'AFT', anchorRow: '31', overlaps: ['31', '31L', '31R', '32', '32L', '32R'] },
+        { code: '32P', sec: 'AFT', anchorRow: '32', overlaps: ['32', '32L', '32R', '33', '33L', '33R'] },
+        { code: '41P', sec: 'AFT', anchorRow: '41', overlaps: ['41', '41L', '41R', '42', '42L', '42R'] },
+        { code: '42P', sec: 'AFT', anchorRow: '42', overlaps: ['42', '42L', '42R', '43', '43L', '43R'] }
+    ]
+};
+
 const FLEET_COMPARTMENT_CONFIGS = {
     // --- AIRBUS A321 ---
     '73271': {
@@ -2424,14 +2439,16 @@ const FLEET_COMPARTMENT_CONFIGS = {
         isWidebody: true,
         defaultShowFwd: false,
         fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R'],
-        aft: ['31L', '31R', '32L', '32R', '33L', '33R', '41L', '41R', '42L', '42R', '43L', '43R', '51', '52', '53']
+        aft: ['31L', '31R', '32L', '32R', '33L', '33R', '41L', '41R', '42L', '42R', '43L', '43R', '51', '52', '53'],
+        palletConfig: A330_200_PALLET_CONFIG
     },
     '73328': {
         model: 'A330-200',
         isWidebody: true,
         defaultShowFwd: false,
         fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R'],
-        aft: ['31L', '31R', '32L', '32R', '33L', '33R', '41L', '41R', '42L', '42R', '43L', '43R', '51', '52', '53']
+        aft: ['31L', '31R', '32L', '32R', '33L', '33R', '41L', '41R', '42L', '42R', '43L', '43R', '51', '52', '53'],
+        palletConfig: A330_200_PALLET_CONFIG
     },
 
     // --- AIRBUS A330-300 (Широкофюзеляжный) ---
@@ -2514,8 +2531,8 @@ const DEFAULT_TYPE_CONFIGS = {
     '739': { model: 'B737-900', isWidebody: false, fwd: ['1', '2'], aft: ['3', '4'] },
     'E190': { model: 'E190', isWidebody: false, fwd: ['1', '2'], aft: ['3', '4'] },
     '190': { model: 'E190', isWidebody: false, fwd: ['1', '2'], aft: ['3', '4'] },
-    'A330-200': { model: 'A330-200', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R'], aft: ['31L', '31R', '32L', '32R', '33L', '33R', '41L', '41R', '42L', '42R', '43L', '43R', '51', '52', '53'] },
-    '332': { model: 'A330-200', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R'], aft: ['31L', '31R', '32L', '32R', '33L', '33R', '41L', '41R', '42L', '42R', '43L', '43R', '51', '52', '53'] },
+    'A330-200': { model: 'A330-200', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R'], aft: ['31L', '31R', '32L', '32R', '33L', '33R', '41L', '41R', '42L', '42R', '43L', '43R', '51', '52', '53'], palletConfig: A330_200_PALLET_CONFIG },
+    '332': { model: 'A330-200', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R'], aft: ['31L', '31R', '32L', '32R', '33L', '33R', '41L', '41R', '42L', '42R', '43L', '43R', '51', '52', '53'], palletConfig: A330_200_PALLET_CONFIG },
     'A330-300': { model: 'A330-300', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '21L', '21R', '22L', '22R', '23L', '23R', '24L', '24R', '25L', '25R', '26L', '26R'], aft: ['31L', '31R', '32L', '32R', '33L', '33R', '34L', '34R', '41L', '41R', '42L', '42R', '43L', '43R', '5'] },
     '333': { model: 'A330-300', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '21L', '21R', '22L', '22R', '23L', '23R', '24L', '24R', '25L', '25R', '26L', '26R'], aft: ['31L', '31R', '32L', '32R', '33L', '33R', '34L', '34R', '41L', '41R', '42L', '42R', '43L', '43R', '5'] },
     'B777-200ER': { model: 'B777-200ER', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R', '24L', '24R', '25L', '25R'], aft: ['33L', '33R', '41L', '41R', '42L', '42R', '43L', '43R', '44L', '44R', '5'] },
@@ -2527,6 +2544,160 @@ const DEFAULT_TYPE_CONFIGS = {
 let currentActiveAircraftTail = '';
 let currentActiveAircraftModel = 'A321';
 let isFwdCompartmentsVisible = false;
+let activeMergedPairs = new Set(); // Объединённые пары рядов L/R в палету (напр. '11', '31')
+let activePalletsP = new Set();    // Активные большие палеты PMC/PAG (напр. '21P', '22P')
+let isPalletsPanelOpen = false;
+
+// Сбор множества всех позиций, перекрытых текущими активными P-палетами
+function getOverlappedPositionsSet(config, palletsPSet = activePalletsP) {
+    const overlapped = new Set();
+    const list = config?.palletConfig?.palletsP;
+    if (!Array.isArray(list) || !palletsPSet || palletsPSet.size === 0) return overlapped;
+    list.forEach(p => {
+        if (palletsPSet.has(p.code) && Array.isArray(p.overlaps)) {
+            p.overlaps.forEach(ov => overlapped.add(String(ov)));
+        }
+    });
+    return overlapped;
+}
+
+// Сбор всех базовых рядов (напр. '11', '42'), в которых в одной секции есть и L, и R
+function getMergeablePairBases(config) {
+    const bases = new Set();
+    if (!config?.palletConfig?.allowPairMerge) return bases;
+    const scanSection = (arr) => {
+        if (!Array.isArray(arr)) return;
+        const sidesByBase = new Map();
+        arr.forEach(name => {
+            const m = String(name).match(/^(\d+)([LR])$/);
+            if (!m) return;
+            if (!sidesByBase.has(m[1])) sidesByBase.set(m[1], new Set());
+            sidesByBase.get(m[1]).add(m[2]);
+        });
+        sidesByBase.forEach((sides, base) => {
+            if (sides.has('L') && sides.has('R')) bases.add(base);
+        });
+    };
+    scanSection(config.fwd);
+    scanSection(config.aft);
+    return bases;
+}
+
+// Очистка состояния палет от позиций, недоступных для текущей конфигурации ВС или перекрытых P-палетами
+function prunePalletStateForConfig(config) {
+    const allowedP = new Set((config?.palletConfig?.palletsP || []).map(p => p.code));
+    Array.from(activePalletsP).forEach(code => {
+        if (!allowedP.has(code)) activePalletsP.delete(code);
+    });
+    const mergeable = getMergeablePairBases(config);
+    const overlapped = getOverlappedPositionsSet(config, activePalletsP);
+    Array.from(activeMergedPairs).forEach(base => {
+        if (!mergeable.has(base) || overlapped.has(base) || overlapped.has(`${base}L`) || overlapped.has(`${base}R`)) {
+            activeMergedPairs.delete(base);
+        }
+    });
+}
+
+// Восстановление activeMergedPairs и activePalletsP из сохранённых данных рейса
+function extractPalletStateFromSaved(config, savedCompartmentsSource, savedPalletLayout) {
+    activeMergedPairs.clear();
+    activePalletsP.clear();
+    const allowedP = new Set((config?.palletConfig?.palletsP || []).map(p => p.code));
+    const mergeable = getMergeablePairBases(config);
+
+    if (savedPalletLayout && typeof savedPalletLayout === 'object') {
+        if (Array.isArray(savedPalletLayout.palletsP)) {
+            savedPalletLayout.palletsP.forEach(code => {
+                if (allowedP.has(String(code))) activePalletsP.add(String(code));
+            });
+        }
+        if (Array.isArray(savedPalletLayout.merged)) {
+            savedPalletLayout.merged.forEach(base => {
+                if (mergeable.has(String(base))) activeMergedPairs.add(String(base));
+            });
+        }
+    }
+
+    if (Array.isArray(savedCompartmentsSource)) {
+        savedCompartmentsSource.forEach(c => {
+            if (!c) return;
+            const name = String(c.name || c.cpt || '').trim();
+            if (allowedP.has(name)) activePalletsP.add(name);
+            else if (mergeable.has(name)) activeMergedPairs.add(name);
+        });
+    }
+
+    prunePalletStateForConfig(config);
+}
+
+// Построение итогового списка активных позиций с учётом объединённых пар и перекрытий PMC/PAG
+function buildResolvedPositions(config, showFwd) {
+    const overlapped = getOverlappedPositionsSet(config, activePalletsP);
+    const mergeableBases = getMergeablePairBases(config);
+    const allP = Array.isArray(config?.palletConfig?.palletsP) ? config.palletConfig.palletsP : [];
+
+    const resolveSection = (baseList, secName) => {
+        const result = [];
+        const insertedP = new Set();
+        const emittedMerged = new Set();
+
+        (Array.isArray(baseList) ? baseList : []).forEach(rawName => {
+            const posName = String(rawName);
+            const m = posName.match(/^(\d+)([LR])$/);
+            const rowBase = m ? m[1] : posName;
+            const side = m ? m[2] : null;
+
+            // Вставляем активные P-палеты на место первого ряда, к которому они привязаны
+            allP.forEach(p => {
+                if (p.sec === secName && p.anchorRow === rowBase && activePalletsP.has(p.code) && !insertedP.has(p.code)) {
+                    result.push({ name: p.code, sec: secName, kind: 'palletP', pairBase: null });
+                    insertedP.add(p.code);
+                }
+            });
+
+            // Пропускаем стандартную позицию, если она перекрыта активной P-палетой
+            if (overlapped.has(posName)) return;
+
+            // Если пара L/R объединена в единую палету (например, 11)
+            if (side && mergeableBases.has(rowBase) && activeMergedPairs.has(rowBase) && !overlapped.has(rowBase)) {
+                if (!emittedMerged.has(rowBase)) {
+                    result.push({ name: rowBase, sec: secName, kind: 'mergedPair', pairBase: rowBase });
+                    emittedMerged.add(rowBase);
+                }
+                return;
+            }
+
+            const canMergePair = !!(
+                side === 'L' &&
+                mergeableBases.has(rowBase) &&
+                !overlapped.has(rowBase) &&
+                !overlapped.has(`${rowBase}L`) &&
+                !overlapped.has(`${rowBase}R`)
+            );
+            result.push({
+                name: posName,
+                sec: secName,
+                kind: canMergePair ? 'pairLead' : 'standard',
+                pairBase: canMergePair ? rowBase : null
+            });
+        });
+
+        // Защита на случай P-палеты с anchorRow вне основного цикла секции
+        allP.forEach(p => {
+            if (p.sec === secName && activePalletsP.has(p.code) && !insertedP.has(p.code)) {
+                result.push({ name: p.code, sec: secName, kind: 'palletP', pairBase: null });
+                insertedP.add(p.code);
+            }
+        });
+
+        return result;
+    };
+
+    if (config.isWidebody && !showFwd) {
+        return resolveSection(config.aft, 'AFT');
+    }
+    return [...resolveSection(config.fwd, 'FWD'), ...resolveSection(config.aft, 'AFT')];
+}
 
 // Очистка и извлечение чистого номера борта (напр. "RA-73340" -> "73340")
 function normalizeTailNumber(rawTail) {
@@ -2557,16 +2728,304 @@ function getAircraftCompartmentConfig(tailOrType) {
     return DEFAULT_TYPE_CONFIGS['A321'];
 }
 
+// Обновление кнопки переключения FWD для широкофюзеляжных ВС
+function updateFwdToggleButton(config) {
+    const btnFwd = document.getElementById('btn-toggle-fwd');
+    if (!btnFwd) return;
+    if (config && config.isWidebody) {
+        btnFwd.classList.remove('hidden');
+        if (isFwdCompartmentsVisible) {
+            btnFwd.classList.add('active');
+            btnFwd.innerHTML = '<span>➖ Скрыть FWD</span>';
+        } else {
+            btnFwd.classList.remove('active');
+            btnFwd.innerHTML = '<span>➕ FWD (Передний)</span>';
+        }
+    } else {
+        btnFwd.classList.add('hidden');
+    }
+}
+
+// Сбор currentCompartmentsState на основе resolved-позиций и карты сохранённых строк
+function rebuildCompartmentsFromMap(config, sourceMap) {
+    const targetPositions = buildResolvedPositions(config, isFwdCompartmentsVisible);
+    currentCompartmentsState = targetPositions.map((pos, idx) => {
+        const preservedRows = sourceMap ? sourceMap.get(pos.name) : null;
+        return {
+            cpt: idx + 1,
+            name: pos.name,
+            section: pos.sec,
+            kind: pos.kind || 'standard',
+            pairBase: pos.pairBase || null,
+            rows: preservedRows && preservedRows.length > 0 ? preservedRows : [
+                { type: 'B', pcs: 0, weight: 0, locked: false }
+            ]
+        };
+    });
+}
+
+// Отрисовка кнопки «Палеты (P)» и выдвижной панели выбора больших палет PMC/PAG
+function renderPalletsPanel(config) {
+    const btnPallets = document.getElementById('btn-toggle-pallets');
+    const panel = document.getElementById('bulk-pallets-panel');
+    const palletsList = config?.palletConfig?.palletsP;
+
+    if (!Array.isArray(palletsList) || palletsList.length === 0) {
+        isPalletsPanelOpen = false;
+        if (btnPallets) btnPallets.classList.add('hidden');
+        if (panel) {
+            panel.classList.add('hidden');
+            panel.innerHTML = '';
+        }
+        return;
+    }
+
+    if (btnPallets) {
+        btnPallets.classList.remove('hidden');
+        btnPallets.classList.toggle('active', isPalletsPanelOpen);
+        btnPallets.classList.toggle('has-active', activePalletsP.size > 0);
+        const cntText = activePalletsP.size > 0 ? ` (${activePalletsP.size})` : ' (P)';
+        btnPallets.innerHTML = `<span>📦 Палеты${cntText}</span>`;
+    }
+
+    if (!panel) return;
+    if (!isPalletsPanelOpen) {
+        panel.classList.add('hidden');
+        return;
+    }
+
+    panel.classList.remove('hidden');
+    const fwdPallets = palletsList.filter(p => p.sec === 'FWD');
+    const aftPallets = palletsList.filter(p => p.sec === 'AFT');
+
+    const renderGroup = (items, label, labelClass) => {
+        if (items.length === 0) return '';
+        const chipsHtml = items.map(p => {
+            const isActive = activePalletsP.has(p.code);
+            const ovList = Array.isArray(p.overlaps) ? p.overlaps.join(', ') : '';
+            const titleText = `Палета ${p.code}. Перекрывает: ${ovList}`;
+            return `<button type="button" class="pallet-chip${isActive ? ' active' : ''}" onclick="togglePalletP('${p.code}')" title="${titleText}">${p.code}</button>`;
+        }).join('');
+        return `<div class="pallet-group"><span class="pallet-group-label ${labelClass}">${label}:</span>${chipsHtml}</div>`;
+    };
+
+    const resetBtnHtml = activePalletsP.size > 0
+        ? `<button type="button" class="btn-reset-pallets" onclick="resetAllPalletsP()" title="Отключить все выбранные P-палеты">Сбросить P</button>`
+        : '';
+
+    panel.innerHTML = `
+        <div class="bulk-pallets-groups">
+            ${renderGroup(fwdPallets, 'FWD', 'lbl-fwd')}
+            ${renderGroup(aftPallets, 'AFT', 'lbl-aft')}
+        </div>
+        ${resetBtnHtml}
+    `;
+}
+
+// Сворачивание/разворачивание панели выбора палет PMC/PAG
+function togglePalletsPanel() {
+    isPalletsPanelOpen = !isPalletsPanelOpen;
+    const config = getAircraftCompartmentConfig(currentActiveAircraftTail || currentActiveAircraftModel);
+    renderPalletsPanel(config);
+}
+
+// Подсчёт суммы мест и веса по позиции для проверок перед заменой
+function getCompartmentStats(comp) {
+    if (!comp || !Array.isArray(comp.rows)) return { pcs: 0, weight: 0, hasData: false };
+    let pcs = 0;
+    let weight = 0;
+    comp.rows.forEach(r => {
+        pcs += parseInt(r.pcs, 10) || 0;
+        weight += parseFloat(r.weight) || 0;
+    });
+    return { pcs, weight: Math.round(weight * 100) / 100, hasData: pcs > 0 || weight > 0 };
+}
+
+// Сборка карты сохранённых строк из текущего состояния таблицы
+function buildCurrentRowsMap(customOverrides = null) {
+    const map = new Map();
+    if (Array.isArray(currentCompartmentsState)) {
+        currentCompartmentsState.forEach(c => {
+            if (c && c.name && Array.isArray(c.rows)) {
+                map.set(c.name, JSON.parse(JSON.stringify(c.rows)));
+            }
+        });
+    }
+    if (customOverrides instanceof Map) {
+        customOverrides.forEach((rows, key) => map.set(key, rows));
+    }
+    return map;
+}
+
+// Слияние ненулевых строк при объединении 11L + 11R -> 11
+function mergePairRowsForPallet(compL, compR) {
+    const combined = [];
+    [compL, compR].forEach(c => {
+        if (!c || !Array.isArray(c.rows)) return;
+        c.rows.forEach(r => {
+            const pcs = parseInt(r.pcs, 10) || 0;
+            const weight = parseFloat(r.weight) || 0;
+            if (pcs > 0 || weight > 0) {
+                combined.push({ type: r.type || 'B', pcs, weight, locked: !!r.locked });
+            }
+        });
+    });
+    if (combined.length === 0) return [{ type: 'B', pcs: 0, weight: 0, locked: false }];
+
+    // Схлопываем незафиксированные строки одинакового типа для аккуратного вида
+    const folded = [];
+    combined.forEach(row => {
+        const match = !row.locked ? folded.find(f => !f.locked && f.type === row.type) : null;
+        if (match) {
+            match.pcs += row.pcs;
+            match.weight = Math.round((match.weight + row.weight) * 100) / 100;
+        } else {
+            folded.push(row);
+        }
+    });
+    return folded;
+}
+
+// Переключение пары L/R <-> единая палета (напр. 11L+11R <-> 11)
+function toggleMergePair(rowBase) {
+    const base = String(rowBase || '').trim();
+    if (!base) return;
+    const config = getAircraftCompartmentConfig(currentActiveAircraftTail || currentActiveAircraftModel);
+    const mergeable = getMergeablePairBases(config);
+    if (!mergeable.has(base)) return;
+
+    const overrides = new Map();
+
+    if (activeMergedPairs.has(base)) {
+        const compMerged = (currentCompartmentsState || []).find(c => c.name === base);
+        const stats = getCompartmentStats(compMerged);
+        if (stats.hasData) {
+            const ok = confirm(`В палете ${base} введены данные (${stats.pcs} мест, ${stats.weight} кг).\nРазделить обратно на ${base}L и ${base}R? Данные перенесутся в ${base}L.`);
+            if (!ok) return;
+            overrides.set(`${base}L`, JSON.parse(JSON.stringify(compMerged.rows)));
+        }
+        activeMergedPairs.delete(base);
+    } else {
+        const compL = (currentCompartmentsState || []).find(c => c.name === `${base}L`);
+        const compR = (currentCompartmentsState || []).find(c => c.name === `${base}R`);
+        const sL = getCompartmentStats(compL);
+        const sR = getCompartmentStats(compR);
+        if (sL.hasData || sR.hasData) {
+            const parts = [];
+            if (sL.hasData) parts.push(`${base}L (${sL.pcs} м., ${sL.weight} кг)`);
+            if (sR.hasData) parts.push(`${base}R (${sR.pcs} м., ${sR.weight} кг)`);
+            const ok = confirm(`Объединить ${base}L и ${base}R в палету ${base}?\nДанные из ${parts.join(' и ')} будут перенесены в ${base}.`);
+            if (!ok) return;
+            overrides.set(base, mergePairRowsForPallet(compL, compR));
+        }
+        activeMergedPairs.add(base);
+    }
+
+    const rowsMap = buildCurrentRowsMap(overrides);
+    prunePalletStateForConfig(config);
+    rebuildCompartmentsFromMap(config, rowsMap);
+    renderPalletsPanel(config);
+    renderCompartmentsTable();
+    recalculateLoadPlanning();
+    debouncedSaveCompartmentsToPrediction();
+}
+
+// Включение / отключение большой палеты PMC/PAG (напр. 12P, 22P, 42P)
+function togglePalletP(code) {
+    const pCode = String(code || '').trim();
+    const config = getAircraftCompartmentConfig(currentActiveAircraftTail || currentActiveAircraftModel);
+    const palletDef = (config?.palletConfig?.palletsP || []).find(p => p.code === pCode);
+    if (!palletDef) return;
+
+    if (activePalletsP.has(pCode)) {
+        const compP = (currentCompartmentsState || []).find(c => c.name === pCode);
+        const stats = getCompartmentStats(compP);
+        if (stats.hasData) {
+            const ok = confirm(`Убрать палету ${pCode} (${stats.pcs} мест, ${stats.weight} кг)?\nВведённые для неё данные будут очищены, а освобождённые позиции вернутся в таблицу.`);
+            if (!ok) return;
+        }
+        activePalletsP.delete(pCode);
+    } else {
+        const ovSet = new Set(palletDef.overlaps || []);
+        const affected = [];
+        (currentCompartmentsState || []).forEach(c => {
+            if (ovSet.has(c.name)) {
+                const st = getCompartmentStats(c);
+                if (st.hasData) affected.push(`${c.name} (${st.pcs} м., ${st.weight} кг)`);
+            }
+        });
+        if (affected.length > 0) {
+            const ok = confirm(`Включение палеты ${pCode} скроет перекрытые позиции: ${affected.join(', ')}.\nДанные этих позиций будут сброшены. Продолжить?`);
+            if (!ok) return;
+        }
+        if (palletDef.sec === 'FWD' && !isFwdCompartmentsVisible) {
+            isFwdCompartmentsVisible = true;
+            updateFwdToggleButton(config);
+        }
+        ovSet.forEach(ov => activeMergedPairs.delete(ov));
+        activePalletsP.add(pCode);
+    }
+
+    const rowsMap = buildCurrentRowsMap();
+    prunePalletStateForConfig(config);
+    rebuildCompartmentsFromMap(config, rowsMap);
+    renderPalletsPanel(config);
+    renderCompartmentsTable();
+    recalculateLoadPlanning();
+    debouncedSaveCompartmentsToPrediction();
+}
+
+// Сброс всех выбранных палет PMC/PAG
+function resetAllPalletsP() {
+    if (activePalletsP.size === 0) return;
+    const config = getAircraftCompartmentConfig(currentActiveAircraftTail || currentActiveAircraftModel);
+    const filled = [];
+    (currentCompartmentsState || []).forEach(c => {
+        if (activePalletsP.has(c.name)) {
+            const st = getCompartmentStats(c);
+            if (st.hasData) filled.push(`${c.name} (${st.pcs} м., ${st.weight} кг)`);
+        }
+    });
+    if (filled.length > 0) {
+        const ok = confirm(`Сбросить все активные палеты P (${filled.join(', ')})? Их данные будут потеряны.`);
+        if (!ok) return;
+    }
+
+    activePalletsP.clear();
+    const rowsMap = buildCurrentRowsMap();
+    prunePalletStateForConfig(config);
+    rebuildCompartmentsFromMap(config, rowsMap);
+    renderPalletsPanel(config);
+    renderCompartmentsTable();
+    recalculateLoadPlanning();
+    debouncedSaveCompartmentsToPrediction();
+}
+
 // Применение конфигурации отсеков под конкретный борт
-function applyAircraftCompartmentConfig(tailOrType, forceShowFwd = null, savedCompartmentsSource = null) {
+function applyAircraftCompartmentConfig(tailOrType, forceShowFwd = null, savedCompartmentsSource = null, savedPalletLayout = null) {
     const config = getAircraftCompartmentConfig(tailOrType);
     const cleanTail = normalizeTailNumber(tailOrType);
 
     currentActiveAircraftTail = cleanTail || '';
     currentActiveAircraftModel = config.model || 'A321';
 
+    if (savedCompartmentsSource === false) {
+        activeMergedPairs.clear();
+        activePalletsP.clear();
+        isPalletsPanelOpen = false;
+    } else if (Array.isArray(savedCompartmentsSource) || (savedPalletLayout && typeof savedPalletLayout === 'object')) {
+        extractPalletStateFromSaved(config, savedCompartmentsSource, savedPalletLayout);
+    } else {
+        prunePalletStateForConfig(config);
+    }
+
+    // Если при восстановлении рейса активны FWD P-палеты, автоматически раскрываем FWD
+    const hasActiveFwdPalletP = (config?.palletConfig?.palletsP || []).some(p => p.sec === 'FWD' && activePalletsP.has(p.code));
+
     if (forceShowFwd !== null) {
         isFwdCompartmentsVisible = !!forceShowFwd;
+    } else if (hasActiveFwdPalletP) {
+        isFwdCompartmentsVisible = true;
     } else if (config.isWidebody) {
         isFwdCompartmentsVisible = false;
     } else {
@@ -2608,22 +3067,7 @@ function applyAircraftCompartmentConfig(tailOrType, forceShowFwd = null, savedCo
         }
     }
 
-    // Управление кнопкой переключения FWD для широкофюзеляжных
-    const btnFwd = document.getElementById('btn-toggle-fwd');
-    if (btnFwd) {
-        if (config.isWidebody) {
-            btnFwd.classList.remove('hidden');
-            if (isFwdCompartmentsVisible) {
-                btnFwd.classList.add('active');
-                btnFwd.innerHTML = '<span>➖ Скрыть FWD</span>';
-            } else {
-                btnFwd.classList.remove('active');
-                btnFwd.innerHTML = '<span>➕ FWD (Передний)</span>';
-            }
-        } else {
-            btnFwd.classList.add('hidden');
-        }
-    }
+    updateFwdToggleButton(config);
 
     // Формируем карту строк:
     // 1) savedCompartmentsSource === false -> чистый сброс отсеков (все строки нулевые)
@@ -2649,40 +3093,11 @@ function applyAircraftCompartmentConfig(tailOrType, forceShowFwd = null, savedCo
             }
         });
     } else {
-        sourceMap = new Map();
-        if (currentCompartmentsState && Array.isArray(currentCompartmentsState)) {
-            currentCompartmentsState.forEach(c => {
-                if (c && c.name && Array.isArray(c.rows)) {
-                    sourceMap.set(c.name, JSON.parse(JSON.stringify(c.rows)));
-                }
-            });
-        }
+        sourceMap = buildCurrentRowsMap();
     }
 
-    // Формируем список отсеков согласно правилам
-    let targetPositions = [];
-    if (config.isWidebody) {
-        if (isFwdCompartmentsVisible) {
-            targetPositions = [...config.fwd.map(n => ({ name: n, sec: 'FWD' })), ...config.aft.map(n => ({ name: n, sec: 'AFT' }))];
-        } else {
-            targetPositions = config.aft.map(n => ({ name: n, sec: 'AFT' }));
-        }
-    } else {
-        targetPositions = [...config.fwd.map(n => ({ name: n, sec: 'FWD' })), ...config.aft.map(n => ({ name: n, sec: 'AFT' }))];
-    }
-
-    currentCompartmentsState = targetPositions.map((pos, idx) => {
-        const preservedRows = sourceMap ? sourceMap.get(pos.name) : null;
-        return {
-            cpt: idx + 1,
-            name: pos.name,
-            section: pos.sec,
-            rows: preservedRows && preservedRows.length > 0 ? preservedRows : [
-                { type: 'B', pcs: 0, weight: 0, locked: false }
-            ]
-        };
-    });
-
+    rebuildCompartmentsFromMap(config, sourceMap);
+    renderPalletsPanel(config);
     renderCompartmentsTable();
     recalculateLoadPlanning();
 }
@@ -2833,8 +3248,60 @@ function renderCompartmentsTable() {
             tdCpt.style.textAlign = 'center';
             const secClass = comp.section === 'FWD' ? 'cpt-fwd' : (comp.section === 'AFT' ? 'cpt-aft' : '');
             if (rowIdx === 0) {
-                tdCpt.className = `bulk-cpt-num ${secClass}`;
-                tdCpt.innerHTML = `<strong>${comp.name}</strong>`;
+                if (comp.kind === 'pairLead' && comp.pairBase) {
+                    tdCpt.className = `bulk-cpt-num ${secClass}`;
+                    const wrap = document.createElement('div');
+                    wrap.className = 'cpt-cell-inner';
+                    const strong = document.createElement('strong');
+                    strong.textContent = comp.name;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn-cpt-inline btn-cpt-merge';
+                    btn.tabIndex = -1;
+                    btn.title = `Объединить ${comp.pairBase}L + ${comp.pairBase}R в палету ${comp.pairBase}`;
+                    btn.textContent = '⇄';
+                    btn.onclick = () => toggleMergePair(comp.pairBase);
+                    wrap.appendChild(strong);
+                    wrap.appendChild(btn);
+                    tdCpt.appendChild(wrap);
+                } else if (comp.kind === 'mergedPair') {
+                    tdCpt.className = `bulk-cpt-num ${secClass} cpt-pallet-merged`;
+                    const wrap = document.createElement('div');
+                    wrap.className = 'cpt-cell-inner';
+                    const strong = document.createElement('strong');
+                    strong.className = 'cpt-pallet-badge';
+                    strong.textContent = comp.name;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn-cpt-inline btn-cpt-unmerge';
+                    btn.tabIndex = -1;
+                    btn.title = `Разделить палету ${comp.name} обратно на ${comp.name}L и ${comp.name}R`;
+                    btn.textContent = '⇵';
+                    btn.onclick = () => toggleMergePair(comp.name);
+                    wrap.appendChild(strong);
+                    wrap.appendChild(btn);
+                    tdCpt.appendChild(wrap);
+                } else if (comp.kind === 'palletP') {
+                    tdCpt.className = `bulk-cpt-num ${secClass} cpt-pallet-p`;
+                    const wrap = document.createElement('div');
+                    wrap.className = 'cpt-cell-inner';
+                    const strong = document.createElement('strong');
+                    strong.className = 'cpt-pallet-p-badge';
+                    strong.textContent = comp.name;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn-cpt-inline btn-cpt-remove-p';
+                    btn.tabIndex = -1;
+                    btn.title = `Убрать палету ${comp.name}`;
+                    btn.textContent = '✕';
+                    btn.onclick = () => togglePalletP(comp.name);
+                    wrap.appendChild(strong);
+                    wrap.appendChild(btn);
+                    tdCpt.appendChild(wrap);
+                } else {
+                    tdCpt.className = `bulk-cpt-num ${secClass}`;
+                    tdCpt.innerHTML = `<strong>${comp.name}</strong>`;
+                }
             } else {
                 tdCpt.className = `bulk-cpt-num sub-cpt ${secClass}`;
                 tdCpt.innerHTML = `<span class="sub-arrow">↳</span>`;
@@ -3715,6 +4182,10 @@ function saveCompartmentsToPrediction() {
         p.ac_num = currentActiveAircraftTail;
     }
     p.show_fwd = isFwdCompartmentsVisible;
+    p.pallet_layout = {
+        merged: Array.from(activeMergedPairs),
+        palletsP: Array.from(activePalletsP)
+    };
     savePredictionsHistory();
 }
 
@@ -3723,7 +4194,7 @@ function restoreCompartmentsFromPrediction(p) {
     if (!p) return;
     const tail = p.ac_num || '';
     const showFwd = p.show_fwd !== undefined ? p.show_fwd : null;
-    applyAircraftCompartmentConfig(tail, showFwd, p.compartments);
+    applyAircraftCompartmentConfig(tail, showFwd, p.compartments, p.pallet_layout || null);
 }
 
 // Очистка значений отсеков (с сохранением текущей модели ВС и позиций борта)
@@ -3790,7 +4261,7 @@ function transferToPreliminary() {
         highlightPredictionRow(currentActivePredictionId);
 
         if (activePred.ac_num) {
-            applyAircraftCompartmentConfig(activePred.ac_num, activePred.show_fwd !== undefined ? activePred.show_fwd : null, activePred.compartments);
+            applyAircraftCompartmentConfig(activePred.ac_num, activePred.show_fwd !== undefined ? activePred.show_fwd : null, activePred.compartments, activePred.pallet_layout || null);
         }
     }
 
@@ -3902,7 +4373,7 @@ function transferPredictionToPreliminary(predId) {
     // Передаем p.compartments в качестве источника — исключаем любую утечку данных из других рейсов!
     const targetTail = p.ac_num || '';
     const showFwd = p.show_fwd !== undefined ? p.show_fwd : null;
-    applyAircraftCompartmentConfig(targetTail, showFwd, p.compartments);
+    applyAircraftCompartmentConfig(targetTail, showFwd, p.compartments, p.pallet_layout || null);
 
     // 4. Обновляем инфо-плашку активного рейса в правой колонке
     updateActiveFlightBadge(p.from, p.to, p.flight_no, p.flight_date || p.calc_date, p.ac_num, p.dep_time);
