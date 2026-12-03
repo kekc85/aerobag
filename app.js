@@ -1,5 +1,5 @@
 // Версия приложения AeroBag Predictor
-const APP_VERSION = 'v12.2.40';
+const APP_VERSION = 'v12.2.41';
 const APP_BUILD_DATE = '03.12.2026';
 
 // Глобальное состояние
@@ -2395,6 +2395,27 @@ const B777_200ER_PALLET_CONFIG = {
     ]
 };
 
+// Конфигурация палетных позиций (объединение пар L/R и большие палеты PMC/PAG с перекрытиями) для B777-300ER
+const B777_300ER_PALLET_CONFIG = {
+    allowPairMerge: true,
+    palletsP: [
+        { code: '11P', sec: 'FWD', anchorRow: '11', overlaps: ['11', '11L', '11R', '12', '12L', '12R'] },
+        { code: '12P', sec: 'FWD', anchorRow: '12', overlaps: ['12', '12L', '12R', '13', '13L', '13R'] },
+        { code: '13P', sec: 'FWD', anchorRow: '13', overlaps: ['13', '13L', '13R', '14', '14L', '14R'] },
+        { code: '21P', sec: 'FWD', anchorRow: '21', overlaps: ['21', '21L', '21R', '22', '22L', '22R'] },
+        { code: '22P', sec: 'FWD', anchorRow: '22', overlaps: ['22', '22L', '22R', '23', '23L', '23R'] },
+        { code: '23P', sec: 'FWD', anchorRow: '24', overlaps: ['24', '24L', '24R', '25', '25L', '25R'] },
+        { code: '24P', sec: 'FWD', anchorRow: '25', overlaps: ['25', '25L', '25R', '26', '26L', '26R'] },
+        { code: '25P', sec: 'FWD', anchorRow: '27', overlaps: ['27', '27L', '27R', '28', '28L', '28R'] },
+        { code: '31P', sec: 'AFT', anchorRow: '31', overlaps: ['31', '31L', '31R', '32', '32L', '32R'] },
+        { code: '32P', sec: 'AFT', anchorRow: '32', overlaps: ['32', '32L', '32R', '33', '33L', '33R'] },
+        { code: '33P', sec: 'AFT', anchorRow: '34', overlaps: ['34', '34L', '34R', '35', '35L', '35R'] },
+        { code: '34P', sec: 'AFT', anchorRow: '35', overlaps: ['35', '35L', '35R', '36', '36L', '36R', '41', '41L', '41R'] },
+        { code: '41P', sec: 'AFT', anchorRow: '41', overlaps: ['41', '41L', '41R', '42', '42L', '42R', '43', '43L', '43R'] },
+        { code: '42P', sec: 'AFT', anchorRow: '43', overlaps: ['43', '43L', '43R', '44', '44L', '44R'] }
+    ]
+};
+
 const FLEET_COMPARTMENT_CONFIGS = {
     // --- AIRBUS A321 ---
     '73271': {
@@ -2548,14 +2569,16 @@ const FLEET_COMPARTMENT_CONFIGS = {
         isWidebody: true,
         defaultShowFwd: false,
         fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R', '24L', '24R', '25L', '25R', '26L', '26R', '27L', '27R', '28L', '28R'],
-        aft: ['31L', '31R', '32L', '32R', '33L', '33R', '34L', '34R', '35L', '35R', '36L', '36R', '41L', '41R', '42L', '42R', '43L', '43R', '44L', '44R', '5']
+        aft: ['31L', '31R', '32L', '32R', '33L', '33R', '34L', '34R', '35L', '35R', '36L', '36R', '41L', '41R', '42L', '42R', '43L', '43R', '44L', '44R', '5'],
+        palletConfig: B777_300ER_PALLET_CONFIG
     },
     '73847': {
         model: 'B777-300ER',
         isWidebody: true,
         defaultShowFwd: false,
         fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R', '24L', '24R', '25L', '25R', '26L', '26R', '27L', '27R', '28L', '28R'],
-        aft: ['31L', '31R', '32L', '32R', '33L', '33R', '34L', '34R', '35L', '35R', '36L', '36R', '41L', '41R', '42L', '42R', '43L', '43R', '44L', '44R', '5']
+        aft: ['31L', '31R', '32L', '32R', '33L', '33R', '34L', '34R', '35L', '35R', '36L', '36R', '41L', '41R', '42L', '42R', '43L', '43R', '44L', '44R', '5'],
+        palletConfig: B777_300ER_PALLET_CONFIG
     }
 };
 
@@ -2575,8 +2598,8 @@ const DEFAULT_TYPE_CONFIGS = {
     '333': { model: 'A330-300', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '21L', '21R', '22L', '22R', '23L', '23R', '24L', '24R', '25L', '25R', '26L', '26R'], aft: ['31L', '31R', '32L', '32R', '33L', '33R', '34L', '34R', '41L', '41R', '42L', '42R', '43L', '43R', '5'], palletConfig: A330_300_PALLET_CONFIG },
     'B777-200ER': { model: 'B777-200ER', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R', '24L', '24R', '25L', '25R'], aft: ['33L', '33R', '41L', '41R', '42L', '42R', '43L', '43R', '44L', '44R', '5'], palletConfig: B777_200ER_PALLET_CONFIG },
     '772': { model: 'B777-200ER', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R', '24L', '24R', '25L', '25R'], aft: ['33L', '33R', '41L', '41R', '42L', '42R', '43L', '43R', '44L', '44R', '5'], palletConfig: B777_200ER_PALLET_CONFIG },
-    'B777-300ER': { model: 'B777-300ER', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R', '24L', '24R', '25L', '25R', '26L', '26R', '27L', '27R', '28L', '28R'], aft: ['31L', '31R', '32L', '32R', '33L', '33R', '34L', '34R', '35L', '35R', '36L', '36R', '41L', '41R', '42L', '42R', '43L', '43R', '44L', '44R', '5'] },
-    '773': { model: 'B777-300ER', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R', '24L', '24R', '25L', '25R', '26L', '26R', '27L', '27R', '28L', '28R'], aft: ['31L', '31R', '32L', '32R', '33L', '33R', '34L', '34R', '35L', '35R', '36L', '36R', '41L', '41R', '42L', '42R', '43L', '43R', '44L', '44R', '5'] }
+    'B777-300ER': { model: 'B777-300ER', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R', '24L', '24R', '25L', '25R', '26L', '26R', '27L', '27R', '28L', '28R'], aft: ['31L', '31R', '32L', '32R', '33L', '33R', '34L', '34R', '35L', '35R', '36L', '36R', '41L', '41R', '42L', '42R', '43L', '43R', '44L', '44R', '5'], palletConfig: B777_300ER_PALLET_CONFIG },
+    '773': { model: 'B777-300ER', isWidebody: true, defaultShowFwd: false, fwd: ['11L', '11R', '12L', '12R', '13L', '13R', '14L', '14R', '21L', '21R', '22L', '22R', '23L', '23R', '24L', '24R', '25L', '25R', '26L', '26R', '27L', '27R', '28L', '28R'], aft: ['31L', '31R', '32L', '32R', '33L', '33R', '34L', '34R', '35L', '35R', '36L', '36R', '41L', '41R', '42L', '42R', '43L', '43R', '44L', '44R', '5'], palletConfig: B777_300ER_PALLET_CONFIG }
 };
 
 let currentActiveAircraftTail = '';
