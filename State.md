@@ -346,3 +346,5 @@
   * Кнопка «AeroPlan» возвращает в соответствующий контур (`plan_2` / `plan` / `localhost`) с учетом вложенного `return_url` из AeroBag; кнопка «AeroBag» переносит в `aerobag-test` / `aerobag` с пробросом актуальных параметров рейса с бланка.
 - Доработка сквозного проброса в LoadSheet (24.11.2026):
   * `app.js`: в `currentIncomingFlightData`, `lookupFleetWb`, `checkIncomingFlightParameters` и `openWbLoadsheet` добавлена передача кода авиакомпании (`N4`/`EO`, `flight_full`), расчёт `to_fuel = Block - Taxi` (`fuel_block`, `fuel_taxi`) и суммирование взрослых пассажиров `M + F -> pax_m`, `pax_f = '0'`.
+- Исправление позиций багажников A330-200 и A321-NEO (`v12.2.39`, 03.12.2026):
+  * `app.js`: для A330-200 (`73270`, `73328` и дефолты `'A330-200'`/`'332'`) добавлены позиции `43L` и `43R` в `aft`; для A321-NEO (`73322`, `73323` и дефолт `'A321-NEO'`) убраны позиции `31` и `32` (доп. баки); обновлена кэш-версия `v12.2.39` в `index.html`.
