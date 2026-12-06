@@ -1,6 +1,6 @@
 // Версия приложения AeroBag Predictor
-const APP_VERSION = 'v12.2.41';
-const APP_BUILD_DATE = '03.12.2026';
+const APP_VERSION = 'v12.2.42';
+const APP_BUILD_DATE = '06.12.2026';
 
 // Глобальное состояние
 // Встроенная справочная база аэропортов и правил для гарантированной оффлайн-работы
@@ -3227,6 +3227,7 @@ function populateAircraftTailDropdown() {
 
             if (p) {
                 p.ac_num = normTail;
+                p.ac_num_manual = true;
                 if (wbRes && wbRes.success) {
                     p.dow = wbRes.dow ? String(wbRes.dow) : '';
                     p.doi = wbRes.doi ? String(wbRes.doi) : '';
@@ -3621,15 +3622,215 @@ let currentIncomingFlightData = {
 let fleetWbData = null;
 
 async function loadFleetWb() {
-    try {
-        const response = await fetch('fleet_wb.json');
-        if (response && response.ok) {
-            fleetWbData = await response.json();
-            console.log('[AeroBag W&B] Загружен реестр флота fleet_wb.json, бортов:', Object.keys(fleetWbData).length);
+    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const isTest = window.location.href.includes('aerobag-test') || window.location.pathname.includes('-test') || window.location.href.includes('8080');
+    const urls = isLocal
+        ? ['/data/fleet_wb.json', 'fleet_wb.json']
+        : (isTest
+            ? ['https://boostandgo.ru/plan_2/data/fleet_wb.json', 'fleet_wb.json']
+            : ['https://boostandgo.ru/plan/data/fleet_wb.json', 'fleet_wb.json']);
+
+    for (const url of urls) {
+        try {
+            const sep = url.includes('?') ? '&' : '?';
+            const response = await fetch(`${url}${sep}t=${Date.now()}`, { cache: 'no-store' });
+            if (response && response.ok) {
+                const parsed = await response.json();
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.keys(parsed).length > 0) {
+                    fleetWbData = parsed;
+                    console.log(`[AeroBag W&B] Загружен реестр флота (${url}), бортов:`, Object.keys(fleetWbData).length);
+                    return;
+                }
+            }
+        } catch (e) {
+            console.warn(`[AeroBag W&B] Не удалось загрузить ${url}:`, e?.message || e);
         }
-    } catch (e) {
-        console.warn('[AeroBag W&B] Не удалось загрузить fleet_wb.json:', e);
     }
+}
+
+/**
+ * Расчет взлетного топлива: Block - Taxi (без двойного вычитания)
+ */
+function computeTakeoffFuel(blockRaw, taxiRaw, fallbackToFuelRaw = '') {
+    const blk = parseInt(String(blockRaw || '').replace(/\D/g, ''), 10) || 0;
+    const tx = parseInt(String(taxiRaw || '').replace(/\D/g, ''), 10) || 0;
+    if (blk > 0) {
+        return String(Math.max(0, blk - tx));
+    }
+    const fb = String(fallbackToFuelRaw || '').replace(/\D/g, '');
+    return fb || '';
+}
+
+/**
+ * Загружает актуальную смену AeroPlan 2.0 с сервера (с фолбэком на localStorage)
+ */
+async function fetchLatestAeroPlanShiftFlights(preferServer = true, timeoutMs = 2000) {
+    let flights = null;
+    if (preferServer) {
+        const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const isTest = window.location.pathname.includes('_test') || window.location.pathname.includes('-test') || window.location.href.includes('8080');
+        const endpoints = isLocal
+            ? ['/api/shift/current']
+            : (isTest
+                ? ['https://boostandgo.ru/plan_2/api/shift/current', 'https://boostandgo.ru/plan_test/api/shift/current']
+                : ['https://boostandgo.ru/plan/api/shift/current']);
+
+        for (const apiEndpoint of endpoints) {
+            let timerId = null;
+            try {
+                const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                if (controller) {
+                    timerId = setTimeout(() => controller.abort(), timeoutMs);
+                }
+                const res = await fetch(apiEndpoint, {
+                    cache: 'no-store',
+                    signal: controller ? controller.signal : undefined
+                });
+                if (timerId) clearTimeout(timerId);
+                if (res && res.ok) {
+                    const data = await res.json();
+                    if (data && Array.isArray(data.flights) && data.flights.length > 0) {
+                        flights = data.flights;
+                        window._cachedAeroPlanShiftFlights = flights;
+                        return flights;
+                    }
+                }
+            } catch (e) {
+                if (timerId) clearTimeout(timerId);
+            }
+        }
+    }
+
+    try {
+        const raw = localStorage.getItem('aeroplan_shift_journal_active_flights');
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                window._cachedAeroPlanShiftFlights = parsed;
+                return parsed;
+            }
+        }
+    } catch (e) {}
+
+    return Array.isArray(window._cachedAeroPlanShiftFlights) ? window._cachedAeroPlanShiftFlights : null;
+}
+
+/**
+ * Применяет свежие данные из AeroPlan 2.0 к записи прогноза (AeroPlan имеет высший приоритет)
+ * и дозаполняет пустые справочные поля из fleet_wb.json
+ */
+function applyAeroPlanDataToPrediction(p, matchAp) {
+    if (!p) return false;
+    let updated = false;
+
+    if (matchAp) {
+        const apFlight = String(matchAp.flight || matchAp.flight_no || matchAp.flight_number || '').trim();
+        const apOp = detectFlightOperator({ flight: apFlight, operator: matchAp.operator });
+        if (apOp && p.operator !== apOp) { p.operator = apOp; updated = true; }
+        if (apFlight && p.flight_full !== apFlight) { p.flight_full = apFlight; updated = true; }
+
+        const newTime = normalizeTimeString(matchAp.time || matchAp.departure_time);
+        const oldTime = normalizeTimeString(p.dep_time);
+        if (newTime && newTime !== oldTime) {
+            p.dep_time = newTime;
+            updated = true;
+        }
+
+        if (!p.ac_num_manual && matchAp.ac_num) {
+            const normTail = normalizeTailNumber(matchAp.ac_num);
+            if (normTail && p.ac_num !== normTail) {
+                p.ac_num = normTail;
+                updated = true;
+            }
+        }
+        if (matchAp.ac_config && p.ac_config !== matchAp.ac_config) {
+            p.ac_config = matchAp.ac_config;
+            updated = true;
+        }
+
+        // Экипаж из AeroPlan 2.0 имеет приоритет над старым значением
+        if (matchAp.crew) {
+            const apCrew = String(matchAp.crew).trim();
+            if (apCrew && p.crew !== apCrew) {
+                p.crew = apCrew;
+                updated = true;
+            }
+        }
+
+        // Кухня из AeroPlan 2.0
+        if (matchAp.galley) {
+            const apGalley = String(matchAp.galley).toUpperCase().trim();
+            if (apGalley && p.galley !== apGalley) {
+                p.galley = apGalley;
+                updated = true;
+            }
+        }
+
+        // Топливо: Block, Taxi и вычисляемое Take-Off Fuel без двойного вычитания
+        const apBlock = String(matchAp.fuel_block || '').replace(/\D/g, '');
+        const apTaxi = String(matchAp.fuel_taxi || '').replace(/\D/g, '');
+        const apTrip = String(matchAp.fuel_trip || '').replace(/\D/g, '');
+
+        if (apBlock) {
+            const nextToFuel = computeTakeoffFuel(apBlock, apTaxi);
+            if (p.fuel_block !== apBlock || (p.fuel_taxi || '') !== apTaxi || (p.to_fuel || '') !== nextToFuel) {
+                p.fuel_block = apBlock;
+                p.fuel_taxi = apTaxi;
+                p.to_fuel = nextToFuel;
+                updated = true;
+            }
+        }
+        if (apTrip && p.fuel_trip !== apTrip) {
+            p.fuel_trip = apTrip;
+            updated = true;
+        }
+
+        // DOW, DOI, MTOW из AeroPlan 2.0 (включая ручные правки диспетчера) имеют высший приоритет
+        if (matchAp.dow) {
+            const apDow = String(matchAp.dow).trim();
+            if (apDow && p.dow !== apDow) { p.dow = apDow; updated = true; }
+        }
+        if (matchAp.doi) {
+            const apDoi = String(matchAp.doi).trim();
+            if (apDoi && p.doi !== apDoi) { p.doi = apDoi; updated = true; }
+        }
+        if (matchAp.mtow) {
+            const apMtow = String(matchAp.mtow).trim();
+            if (apMtow && p.mtow !== apMtow) { p.mtow = apMtow; updated = true; }
+        }
+
+        if (matchAp.cargo && p.cargo !== matchAp.cargo) { p.cargo = matchAp.cargo; updated = true; }
+        if (matchAp.mail && p.mail !== matchAp.mail) { p.mail = matchAp.mail; updated = true; }
+        if (matchAp.notes && p.notes !== matchAp.notes) { p.notes = matchAp.notes; updated = true; }
+        if (matchAp.pax_m && p.pax_m !== matchAp.pax_m) { p.pax_m = matchAp.pax_m; updated = true; }
+        if (matchAp.pax_f && p.pax_f !== matchAp.pax_f) { p.pax_f = matchAp.pax_f; updated = true; }
+        if (matchAp.pax_ch && p.pax_ch !== matchAp.pax_ch) { p.pax_ch = matchAp.pax_ch; updated = true; }
+        if (matchAp.pax_inf && p.pax_inf !== matchAp.pax_inf) { p.pax_inf = matchAp.pax_inf; updated = true; }
+    }
+
+    // Дозаполнение ТОЛЬКО недостающих полей из справочника флота
+    const effectiveTail = p.ac_num || document.getElementById('select-aircraft-tail')?.value || '';
+    if (effectiveTail && typeof lookupFleetWb === 'function') {
+        const wbRes = lookupFleetWb({
+            flight: p.flight_full || p.flight_no,
+            operator: p.operator || '',
+            ac_num: effectiveTail,
+            crew: p.crew || '',
+            galley: p.galley || 'D'
+        });
+        if (wbRes && wbRes.success) {
+            if (!p.operator && wbRes.operator) { p.operator = String(wbRes.operator); updated = true; }
+            if (!p.dow && wbRes.dow) { p.dow = String(wbRes.dow); updated = true; }
+            if (!p.doi && wbRes.doi) { p.doi = String(wbRes.doi); updated = true; }
+            if (!p.mzfw && wbRes.mzfw) { p.mzfw = String(wbRes.mzfw); updated = true; }
+            if (!p.mtow && wbRes.mtow) { p.mtow = String(wbRes.mtow); updated = true; }
+            if (!p.mlaw && wbRes.mlaw) { p.mlaw = String(wbRes.mlaw); updated = true; }
+            if (!p.crew && wbRes.crew) { p.crew = String(wbRes.crew); updated = true; }
+            if (!p.galley && wbRes.galley) { p.galley = String(wbRes.galley); updated = true; }
+        }
+    }
+
+    return updated;
 }
 
 function normalizeTailNumber(val) {
@@ -3798,7 +3999,13 @@ function lookupFleetWb(flight = {}) {
     };
 }
 
-function openWbLoadsheet() {
+let _isOpeningWbLoadsheet = false;
+
+async function openWbLoadsheet() {
+    if (_isOpeningWbLoadsheet) return;
+    _isOpeningWbLoadsheet = true;
+
+    try {
     // 1. Текущий активный рейс и предсказание
     let activePred = null;
     if (typeof currentActivePredictionId !== 'undefined' && currentActivePredictionId) {
@@ -3812,13 +4019,27 @@ function openWbLoadsheet() {
         saveCompartmentsToPrediction(activePred);
     }
 
+    // 1.1. Подтягиваем свежие данные рейса с сервера AeroPlan 2.0 перед формированием LoadSheet
+    const flightNumberPre = (document.getElementById('select-flight')?.value || activePred?.flight_no || currentIncomingFlightData.flight || '').trim();
+    const flightDatePre = (document.getElementById('input-date')?.value || activePred?.flight_date || (activePred?.calc_date || '').split('T')[0] || currentIncomingFlightData.date || '').trim();
+    if (flightNumberPre) {
+        await fetchLatestAeroPlanShiftFlights(true, 1800);
+    }
+    const matchedAeroPlanFlight = typeof findMatchingAeroPlanFlight === 'function' ? findMatchingAeroPlanFlight(flightNumberPre, flightDatePre) : null;
+    if (activePred && matchedAeroPlanFlight) {
+        const updatedBeforeLs = applyAeroPlanDataToPrediction(activePred, matchedAeroPlanFlight);
+        if (updatedBeforeLs) {
+            savePredictionsHistory();
+            renderPredictionsTable();
+        }
+    }
+
     // 2. Реквизиты рейса
-    const flightNumber = (document.getElementById('select-flight')?.value || activePred?.flight_no || currentIncomingFlightData.flight || '').trim();
-    const flightDate = (document.getElementById('input-date')?.value || activePred?.flight_date || (activePred?.calc_date || '').split('T')[0] || currentIncomingFlightData.date || '').trim();
-    const matchedAeroPlanFlight = typeof findMatchingAeroPlanFlight === 'function' ? findMatchingAeroPlanFlight(flightNumber, flightDate) : null;
+    const flightNumber = flightNumberPre;
+    const flightDate = flightDatePre;
     const fromAirport = (activePred?.from || currentIncomingFlightData.from || '').trim();
     const toAirport = (activePred?.to || currentIncomingFlightData.to || '').trim();
-    const selectedTail = (document.getElementById('select-aircraft-tail')?.value || activePred?.ac_num || activePred?.aircraft_tail || currentIncomingFlightData.ac_num || matchedAeroPlanFlight?.ac_num || '').trim();
+    const selectedTail = (document.getElementById('select-aircraft-tail')?.value || matchedAeroPlanFlight?.ac_num || activePred?.ac_num || activePred?.aircraft_tail || currentIncomingFlightData.ac_num || '').trim();
     const currentModel = (document.getElementById('aircraft-model-badge')?.textContent || activePred?.aircraft_model || 'B737-800').trim();
 
     // Определение компоновки салона (Version в LoadSheet): например Y215, Y189, Y220
@@ -3933,28 +4154,34 @@ function openWbLoadsheet() {
         paxF = '0';
     }
 
-    let operatorVal = activePred?.operator || currentIncomingFlightData.operator || detectFlightOperator({
-        flight: activePred?.flight_full || currentIncomingFlightData.flight_full || matchedAeroPlanFlight?.flight || flightNumber,
-        operator: matchedAeroPlanFlight?.operator
-    }) || '';
+    let operatorVal = matchedAeroPlanFlight
+        ? (detectFlightOperator({ flight: matchedAeroPlanFlight.flight || flightNumber, operator: matchedAeroPlanFlight.operator }) || activePred?.operator || currentIncomingFlightData.operator || '')
+        : (activePred?.operator || currentIncomingFlightData.operator || detectFlightOperator({
+            flight: activePred?.flight_full || currentIncomingFlightData.flight_full || flightNumber
+        }) || '');
 
-    let crewVal = (activePred?.crew || currentIncomingFlightData.crew || matchedAeroPlanFlight?.crew || '').trim();
-    const blockFuelRaw = String(activePred?.fuel_block || currentIncomingFlightData.fuel_block || matchedAeroPlanFlight?.fuel_block || '').replace(/\D/g, '');
-    const taxiFuelRaw = String(activePred?.fuel_taxi || currentIncomingFlightData.fuel_taxi || matchedAeroPlanFlight?.fuel_taxi || '').replace(/\D/g, '');
-    let toFuel = '';
-    if (blockFuelRaw && taxiFuelRaw !== '') {
-        toFuel = String(Math.max(0, (parseInt(blockFuelRaw, 10) || 0) - (parseInt(taxiFuelRaw, 10) || 0)));
-    } else {
-        toFuel = String(activePred?.to_fuel || currentIncomingFlightData.to_fuel || blockFuelRaw || '').replace(/\D/g, '');
-    }
-    const tripFuel = String(activePred?.fuel_trip || activePred?.trip_fuel || currentIncomingFlightData.trip_fuel || matchedAeroPlanFlight?.fuel_trip || '').replace(/\D/g, '');
-    const cargoVal = activePred?.cargo || currentIncomingFlightData.cargo || matchedAeroPlanFlight?.cargo || '';
-    const mailVal = activePred?.mail || currentIncomingFlightData.mail || matchedAeroPlanFlight?.mail || '';
-    let dowVal = activePred?.dow || currentIncomingFlightData.dow || matchedAeroPlanFlight?.dow || '';
-    let doiVal = activePred?.doi || currentIncomingFlightData.doi || matchedAeroPlanFlight?.doi || '';
-    let galleyVal = activePred?.galley || currentIncomingFlightData.galley || matchedAeroPlanFlight?.galley || 'D';
+    // Приоритет: актуальные данные из AeroPlan 2.0 -> activePred -> currentIncomingFlightData
+    let crewVal = (matchedAeroPlanFlight?.crew || activePred?.crew || currentIncomingFlightData.crew || '').trim();
+
+    const apBlockRaw = String(matchedAeroPlanFlight?.fuel_block || '').replace(/\D/g, '');
+    const apTaxiRaw = String(matchedAeroPlanFlight?.fuel_taxi || '').replace(/\D/g, '');
+    const apTripRaw = String(matchedAeroPlanFlight?.fuel_trip || '').replace(/\D/g, '');
+
+    const blockFuelRaw = apBlockRaw || String(activePred?.fuel_block || currentIncomingFlightData.fuel_block || '').replace(/\D/g, '');
+    // Если Block взят из AeroPlan, берем и связанный с ним Taxi из AeroPlan (исключая подклейку старого Taxi)
+    const taxiFuelRaw = apBlockRaw
+        ? apTaxiRaw
+        : String(activePred?.fuel_taxi ?? currentIncomingFlightData.fuel_taxi ?? '').replace(/\D/g, '');
+    const toFuel = computeTakeoffFuel(blockFuelRaw, taxiFuelRaw, activePred?.to_fuel || currentIncomingFlightData.to_fuel || '');
+    const tripFuel = apTripRaw || String(activePred?.fuel_trip || activePred?.trip_fuel || currentIncomingFlightData.trip_fuel || '').replace(/\D/g, '');
+
+    const cargoVal = matchedAeroPlanFlight?.cargo || activePred?.cargo || currentIncomingFlightData.cargo || '';
+    const mailVal = matchedAeroPlanFlight?.mail || activePred?.mail || currentIncomingFlightData.mail || '';
+    let dowVal = String(matchedAeroPlanFlight?.dow || activePred?.dow || currentIncomingFlightData.dow || '').trim();
+    let doiVal = String(matchedAeroPlanFlight?.doi || activePred?.doi || currentIncomingFlightData.doi || '').trim();
+    let galleyVal = String(matchedAeroPlanFlight?.galley || activePred?.galley || currentIncomingFlightData.galley || 'D').toUpperCase().trim() || 'D';
     let mzfwVal = activePred?.mzfw || currentIncomingFlightData.mzfw || '';
-    let mtowVal = activePred?.mtow || currentIncomingFlightData.mtow || matchedAeroPlanFlight?.mtow || '';
+    let mtowVal = String(matchedAeroPlanFlight?.mtow || activePred?.mtow || currentIncomingFlightData.mtow || '').trim();
     let mlawVal = activePred?.mlaw || currentIncomingFlightData.mlaw || '';
 
     // Гарантированно вычисляем DOW, DOI, экипаж (при пустом) и предельные веса (MZFW, MTOW, MLAW) из fleet_wb.json
@@ -4073,6 +4300,9 @@ function openWbLoadsheet() {
     }
 
     window.location.href = `${targetUrl}?${params.toString()}`;
+    } finally {
+        _isOpeningWbLoadsheet = false;
+    }
 }
 
 // Надежное извлечение числового номера рейса без буквенно-цифровых префиксов авиакомпаний (N4, EO, NWS, KAR, U6 и т.д.)
@@ -4105,12 +4335,7 @@ function checkIncomingFlightParameters() {
     const explicitToFuelParam = urlParams.get('to_fuel') || urlParams.get('takeoff_fuel');
     const blockFuelParam = urlParams.get('fuel_block');
     const taxiFuelParam = urlParams.get('taxi_fuel') || urlParams.get('fuel_taxi');
-    let toFuelParam = explicitToFuelParam || blockFuelParam || urlParams.get('fuel');
-    if (!explicitToFuelParam && blockFuelParam && taxiFuelParam) {
-        const blk = parseInt(String(blockFuelParam).replace(/\D/g, ''), 10) || 0;
-        const tx = parseInt(String(taxiFuelParam).replace(/\D/g, ''), 10) || 0;
-        if (blk > 0) toFuelParam = String(Math.max(0, blk - tx));
-    }
+    const toFuelParam = computeTakeoffFuel(blockFuelParam, taxiFuelParam, explicitToFuelParam || urlParams.get('fuel'));
     const tripFuelParam = urlParams.get('trip_fuel') || urlParams.get('fuel_trip');
     const cargoParam = urlParams.get('cargo');
     const mailParam = urlParams.get('mail');
@@ -4127,8 +4352,8 @@ function checkIncomingFlightParameters() {
         : detectFlightOperator({ flight: flightFullParam || flightParam });
     if (resolvedOp) currentIncomingFlightData.operator = resolvedOp;
     if (flightFullParam) currentIncomingFlightData.flight_full = flightFullParam;
-    if (blockFuelParam) currentIncomingFlightData.fuel_block = String(blockFuelParam).replace(/\D/g, '');
-    if (taxiFuelParam) currentIncomingFlightData.fuel_taxi = String(taxiFuelParam).replace(/\D/g, '');
+    currentIncomingFlightData.fuel_block = blockFuelParam ? String(blockFuelParam).replace(/\D/g, '') : '';
+    currentIncomingFlightData.fuel_taxi = taxiFuelParam ? String(taxiFuelParam).replace(/\D/g, '') : '';
 
     if (dowParam) currentIncomingFlightData.dow = dowParam;
     if (doiParam) currentIncomingFlightData.doi = doiParam;
@@ -4143,8 +4368,8 @@ function checkIncomingFlightParameters() {
     if (paxFParam) currentIncomingFlightData.pax_f = paxFParam;
     if (paxChParam) currentIncomingFlightData.pax_ch = paxChParam;
     if (paxInfParam) currentIncomingFlightData.pax_inf = paxInfParam;
-    if (toFuelParam) currentIncomingFlightData.to_fuel = toFuelParam;
-    if (tripFuelParam) currentIncomingFlightData.trip_fuel = tripFuelParam;
+    currentIncomingFlightData.to_fuel = toFuelParam || '';
+    currentIncomingFlightData.trip_fuel = tripFuelParam ? String(tripFuelParam).replace(/\D/g, '') : '';
     if (cargoParam) currentIncomingFlightData.cargo = cargoParam;
     if (mailParam) currentIncomingFlightData.mail = mailParam;
 
@@ -4353,51 +4578,15 @@ function transferPredictionToPreliminary(predId) {
     // 2. Устанавливаем новый активный рейс
     currentActivePredictionId = predId;
 
-    // 2.1. Синхронизация недостающих данных рейса из активной смены AeroPlan и базы флота (W&B)
-    let predUpdated = false;
+    // 2.1. Актуализация данных рейса из AeroPlan 2.0 (высший приоритет) и базы флота (только для пустых)
     const matchAp = typeof findMatchingAeroPlanFlight === 'function'
         ? findMatchingAeroPlanFlight(p.flight_no, p.flight_date || p.calc_date)
         : null;
-
-    if (matchAp) {
-        if (!p.ac_num && matchAp.ac_num) { p.ac_num = normalizeTailNumber(matchAp.ac_num); predUpdated = true; }
-        if (!p.ac_config && matchAp.ac_config) { p.ac_config = matchAp.ac_config; predUpdated = true; }
-        if (!p.crew && matchAp.crew) { p.crew = matchAp.crew; predUpdated = true; }
-        if ((!p.galley || p.galley === 'D') && matchAp.galley) { p.galley = matchAp.galley; predUpdated = true; }
-        if (!p.dow && matchAp.dow) { p.dow = String(matchAp.dow); predUpdated = true; }
-        if (!p.doi && matchAp.doi) { p.doi = String(matchAp.doi); predUpdated = true; }
-        if (!p.mtow && matchAp.mtow) { p.mtow = String(matchAp.mtow); predUpdated = true; }
-        if (!p.fuel_block && matchAp.fuel_block) { p.fuel_block = String(matchAp.fuel_block).replace(/\D/g, ''); predUpdated = true; }
-        if (!p.fuel_trip && matchAp.fuel_trip) { p.fuel_trip = String(matchAp.fuel_trip).replace(/\D/g, ''); predUpdated = true; }
-        if (!p.cargo && matchAp.cargo) { p.cargo = matchAp.cargo; predUpdated = true; }
-        if (!p.mail && matchAp.mail) { p.mail = matchAp.mail; predUpdated = true; }
-        if (!p.pax_m && matchAp.pax_m) { p.pax_m = matchAp.pax_m; predUpdated = true; }
-        if (!p.pax_f && matchAp.pax_f) { p.pax_f = matchAp.pax_f; predUpdated = true; }
-        if (!p.pax_ch && matchAp.pax_ch) { p.pax_ch = matchAp.pax_ch; predUpdated = true; }
-        if (!p.pax_inf && matchAp.pax_inf) { p.pax_inf = matchAp.pax_inf; predUpdated = true; }
-    }
-
-    const effectiveTail = p.ac_num || document.getElementById('select-aircraft-tail')?.value || '';
-    if (effectiveTail && typeof lookupFleetWb === 'function') {
-        const wbRes = lookupFleetWb({
-            flight: p.flight_no,
-            ac_num: effectiveTail,
-            crew: p.crew || '',
-            galley: p.galley || 'D'
-        });
-        if (wbRes && wbRes.success) {
-            if (!p.dow && wbRes.dow) { p.dow = String(wbRes.dow); predUpdated = true; }
-            if (!p.doi && wbRes.doi) { p.doi = String(wbRes.doi); predUpdated = true; }
-            if (!p.mzfw && wbRes.mzfw) { p.mzfw = String(wbRes.mzfw); predUpdated = true; }
-            if (!p.mtow && wbRes.mtow) { p.mtow = String(wbRes.mtow); predUpdated = true; }
-            if (!p.mlaw && wbRes.mlaw) { p.mlaw = String(wbRes.mlaw); predUpdated = true; }
-            if (!p.crew && wbRes.crew) { p.crew = String(wbRes.crew); predUpdated = true; }
-            if (!p.galley && wbRes.galley) { p.galley = String(wbRes.galley); predUpdated = true; }
-        }
-    }
+    const predUpdated = applyAeroPlanDataToPrediction(p, matchAp);
 
     if (predUpdated) {
         savePredictionsHistory();
+        renderPredictionsTable();
     }
 
     const paxVal = parseInt(p.pax, 10) || 0;
@@ -4464,6 +4653,8 @@ function transferPredictionToPreliminary(predId) {
     // Полная перезапись currentIncomingFlightData значениями выбранного рейса (без залипания данных предыдущего рейса)
     currentIncomingFlightData = {
         flight: p.flight_no || '',
+        flight_full: p.flight_full || '',
+        operator: p.operator || '',
         date: (p.flight_date || p.calc_date || '').split('T')[0] || '',
         ac_num: p.ac_num || '',
         ac_config: p.ac_config || '',
@@ -4480,7 +4671,9 @@ function transferPredictionToPreliminary(predId) {
         pax_f: p.pax_f || '',
         pax_ch: p.pax_ch || '',
         pax_inf: p.pax_inf || '',
-        to_fuel: p.fuel_block || p.to_fuel || '',
+        fuel_block: p.fuel_block || '',
+        fuel_taxi: p.fuel_taxi || '',
+        to_fuel: computeTakeoffFuel(p.fuel_block, p.fuel_taxi, p.to_fuel || ''),
         trip_fuel: p.fuel_trip || p.trip_fuel || '',
         cargo: p.cargo || '',
         mail: p.mail || '',
@@ -4490,6 +4683,39 @@ function transferPredictionToPreliminary(predId) {
 
     // 6. Подсвечиваем строку рейса в левой таблице
     highlightPredictionRow(predId);
+
+    // 7. Фоновая подкачка самых свежих данных с сервера AeroPlan 2.0 (не сбивая ввод в отсеках)
+    fetchLatestAeroPlanShiftFlights(true, 2000).then((freshFlights) => {
+        if (!freshFlights || currentActivePredictionId !== predId) return;
+        const freshMatch = typeof findMatchingAeroPlanFlight === 'function'
+            ? findMatchingAeroPlanFlight(p.flight_no, p.flight_date || p.calc_date)
+            : null;
+        if (!freshMatch) return;
+        const freshChanged = applyAeroPlanDataToPrediction(p, freshMatch);
+        if (freshChanged && currentActivePredictionId === predId) {
+            currentIncomingFlightData.flight_full = p.flight_full || currentIncomingFlightData.flight_full;
+            currentIncomingFlightData.operator = p.operator || currentIncomingFlightData.operator;
+            currentIncomingFlightData.dep_time = p.dep_time || currentIncomingFlightData.dep_time;
+            currentIncomingFlightData.ac_num = p.ac_num || '';
+            currentIncomingFlightData.ac_config = p.ac_config || '';
+            currentIncomingFlightData.crew = p.crew || '';
+            currentIncomingFlightData.galley = p.galley || 'D';
+            currentIncomingFlightData.dow = p.dow || '';
+            currentIncomingFlightData.doi = p.doi || '';
+            currentIncomingFlightData.mzfw = p.mzfw || '';
+            currentIncomingFlightData.mtow = p.mtow || '';
+            currentIncomingFlightData.mlaw = p.mlaw || '';
+            currentIncomingFlightData.fuel_block = p.fuel_block || '';
+            currentIncomingFlightData.fuel_taxi = p.fuel_taxi || '';
+            currentIncomingFlightData.to_fuel = computeTakeoffFuel(p.fuel_block, p.fuel_taxi, p.to_fuel || '');
+            currentIncomingFlightData.trip_fuel = p.fuel_trip || '';
+            currentIncomingFlightData.cargo = p.cargo || '';
+            currentIncomingFlightData.mail = p.mail || '';
+            savePredictionsHistory();
+            renderPredictionsTable();
+            updateActiveFlightBadge(p.from, p.to, p.flight_no, p.flight_date || p.calc_date, p.ac_num, p.dep_time);
+        }
+    }).catch(() => {});
 }
 
 function recalculateLoadPlanning() {
@@ -8784,11 +9010,20 @@ function calculateBaggageForecast(logToHistory = false) {
             ]
         }));
 
+        const predFuelBlock = (isSameIncoming ? currentIncomingFlightData.fuel_block : '') || (matchAp?.fuel_block ? String(matchAp.fuel_block).replace(/\D/g, '') : '');
+        const predFuelTaxi = (isSameIncoming ? currentIncomingFlightData.fuel_taxi : '') || (matchAp?.fuel_taxi ? String(matchAp.fuel_taxi).replace(/\D/g, '') : '');
+        const predToFuel = computeTakeoffFuel(predFuelBlock, predFuelTaxi, isSameIncoming ? currentIncomingFlightData.to_fuel : '');
+        const predFuelTrip = (isSameIncoming ? currentIncomingFlightData.trip_fuel : '') || (matchAp?.fuel_trip ? String(matchAp.fuel_trip).replace(/\D/g, '') : '');
+        const predOperator = (isSameIncoming ? currentIncomingFlightData.operator : '') || detectFlightOperator({ flight: matchAp?.flight || flightVal, operator: matchAp?.operator }) || '';
+        const predFlightFull = (isSameIncoming ? currentIncomingFlightData.flight_full : '') || (matchAp?.flight || '');
+
         const prediction = {
             id: 'pred_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
             from: fromVal,
             to: toVal,
             flight_no: flightVal || translations[currentLang]['select-all-flights-placeholder'],
+            flight_full: predFlightFull,
+            operator: predOperator,
             pax: effectivePaxVal,
             raw_pax: paxVal,
             bag_pcs: expectedPcs,
@@ -8813,8 +9048,10 @@ function calculateBaggageForecast(logToHistory = false) {
             mzfw: predMzfw,
             mtow: predMtow,
             mlaw: predMlaw,
-            fuel_block: (isSameIncoming ? currentIncomingFlightData.to_fuel : '') || (matchAp?.fuel_block ? String(matchAp.fuel_block).replace(/\D/g, '') : ''),
-            fuel_trip: (isSameIncoming ? currentIncomingFlightData.trip_fuel : '') || (matchAp?.fuel_trip ? String(matchAp.fuel_trip).replace(/\D/g, '') : ''),
+            fuel_block: predFuelBlock,
+            fuel_taxi: predFuelTaxi,
+            to_fuel: predToFuel,
+            fuel_trip: predFuelTrip,
             pax_m: (isSameIncoming ? currentIncomingFlightData.pax_m : '') || matchAp?.pax_m || '',
             pax_f: (isSameIncoming ? currentIncomingFlightData.pax_f : '') || matchAp?.pax_f || '',
             pax_ch: (isSameIncoming ? currentIncomingFlightData.pax_ch : '') || matchAp?.pax_ch || '',
@@ -10025,37 +10262,7 @@ function sortPredictionsHistoryByDepTime() {
 async function syncFlightTimesWithAeroPlan(explicitFlights = null) {
     let flights = explicitFlights;
     if (!flights || !Array.isArray(flights) || flights.length === 0) {
-        // 1. Проверяем LocalStorage (общая активная смена AeroPlan на домене boostandgo.ru)
-        try {
-            const raw = localStorage.getItem('aeroplan_shift_journal_active_flights');
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed) && parsed.length > 0) {
-                    flights = parsed;
-                }
-            }
-        } catch (e) {}
-    }
-
-    if (!flights || !Array.isArray(flights) || flights.length === 0) {
-        // 2. Если в LocalStorage рейсов нет, запрашиваем активную смену с сервера AeroPlan
-        const isTest = window.location.pathname.includes('_test') || window.location.pathname.includes('-test') || window.location.href.includes('8080');
-        const endpoints = isTest
-            ? ['https://boostandgo.ru/plan_2/api/shift/current', 'https://boostandgo.ru/plan_test/api/shift/current']
-            : ['https://boostandgo.ru/plan/api/shift/current'];
-
-        for (const apiEndpoint of endpoints) {
-            try {
-                const res = await fetch(apiEndpoint, { cache: 'no-store' });
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data && Array.isArray(data.flights) && data.flights.length > 0) {
-                        flights = data.flights;
-                        break;
-                    }
-                }
-            } catch (e) {}
-        }
+        flights = await fetchLatestAeroPlanShiftFlights(true, 2000);
     }
 
     if (flights && Array.isArray(flights) && flights.length > 0) {
@@ -10102,58 +10309,22 @@ async function syncFlightTimesWithAeroPlan(explicitFlights = null) {
             });
         }
 
-        if (match) {
-            const newTime = normalizeTimeString(match.time || match.departure_time);
-            const oldTime = normalizeTimeString(p.dep_time);
-            if (newTime && newTime !== oldTime) {
-                p.dep_time = newTime;
+        const prevTime = normalizeTimeString(p.dep_time);
+        const changed = applyAeroPlanDataToPrediction(p, match);
+        if (changed) {
+            fieldsUpdated = true;
+            if (normalizeTimeString(p.dep_time) !== prevTime) {
                 updatedCount++;
-            }
-
-            if (match.ac_num) {
-                const normTail = normalizeTailNumber(match.ac_num);
-                if (normTail && !p.ac_num) { p.ac_num = normTail; fieldsUpdated = true; }
-            }
-            if (match.ac_config && !p.ac_config) { p.ac_config = match.ac_config; fieldsUpdated = true; }
-            if (match.crew && !p.crew) { p.crew = match.crew; fieldsUpdated = true; }
-            if (match.galley && (!p.galley || p.galley === 'D')) { p.galley = match.galley; fieldsUpdated = true; }
-            if (match.dow && !p.dow) { p.dow = String(match.dow); fieldsUpdated = true; }
-            if (match.doi && !p.doi) { p.doi = String(match.doi); fieldsUpdated = true; }
-            if (match.mtow && !p.mtow) { p.mtow = String(match.mtow); fieldsUpdated = true; }
-            if (match.fuel_block && !p.fuel_block) { p.fuel_block = String(match.fuel_block).replace(/\D/g, ''); fieldsUpdated = true; }
-            if (match.fuel_trip && !p.fuel_trip) { p.fuel_trip = String(match.fuel_trip).replace(/\D/g, ''); fieldsUpdated = true; }
-            if (match.cargo && !p.cargo) { p.cargo = match.cargo; fieldsUpdated = true; }
-            if (match.mail && !p.mail) { p.mail = match.mail; fieldsUpdated = true; }
-            if (match.notes && !p.notes) { p.notes = match.notes; fieldsUpdated = true; }
-            if (match.pax_m && !p.pax_m) { p.pax_m = match.pax_m; fieldsUpdated = true; }
-            if (match.pax_f && !p.pax_f) { p.pax_f = match.pax_f; fieldsUpdated = true; }
-            if (match.pax_ch && !p.pax_ch) { p.pax_ch = match.pax_ch; fieldsUpdated = true; }
-            if (match.pax_inf && !p.pax_inf) { p.pax_inf = match.pax_inf; fieldsUpdated = true; }
-        }
-
-        // Обогащаем DOW/DOI и максимальными весами из fleet_wb.json, если задан борт
-        if (p.ac_num && (!p.dow || !p.doi || !p.mzfw || !p.mtow || !p.mlaw) && typeof lookupFleetWb === 'function') {
-            const wbRes = lookupFleetWb({
-                flight: p.flight_no,
-                ac_num: p.ac_num,
-                crew: p.crew || '',
-                galley: p.galley || 'D'
-            });
-            if (wbRes && wbRes.success) {
-                if (!p.dow && wbRes.dow) { p.dow = String(wbRes.dow); fieldsUpdated = true; }
-                if (!p.doi && wbRes.doi) { p.doi = String(wbRes.doi); fieldsUpdated = true; }
-                if (!p.mzfw && wbRes.mzfw) { p.mzfw = String(wbRes.mzfw); fieldsUpdated = true; }
-                if (!p.mtow && wbRes.mtow) { p.mtow = String(wbRes.mtow); fieldsUpdated = true; }
-                if (!p.mlaw && wbRes.mlaw) { p.mlaw = String(wbRes.mlaw); fieldsUpdated = true; }
-                if (!p.crew && wbRes.crew) { p.crew = String(wbRes.crew); fieldsUpdated = true; }
-                if (!p.galley && wbRes.galley) { p.galley = String(wbRes.galley); fieldsUpdated = true; }
             }
         }
 
         // Если открыт этот рейс в интерфейсе, обновляем currentIncomingFlightData и бейдж
-        if (currentActivePredictionId === p.id && (updatedCount > 0 || fieldsUpdated)) {
+        if (currentActivePredictionId === p.id && changed) {
+            if (p.flight_full) currentIncomingFlightData.flight_full = p.flight_full;
+            if (p.operator) currentIncomingFlightData.operator = p.operator;
             if (p.dep_time) currentIncomingFlightData.dep_time = p.dep_time;
             if (p.ac_num) currentIncomingFlightData.ac_num = p.ac_num;
+            if (p.ac_config) currentIncomingFlightData.ac_config = p.ac_config;
             if (p.crew) currentIncomingFlightData.crew = p.crew;
             if (p.galley) currentIncomingFlightData.galley = p.galley;
             if (p.dow) currentIncomingFlightData.dow = p.dow;
@@ -10161,8 +10332,12 @@ async function syncFlightTimesWithAeroPlan(explicitFlights = null) {
             if (p.mzfw) currentIncomingFlightData.mzfw = p.mzfw;
             if (p.mtow) currentIncomingFlightData.mtow = p.mtow;
             if (p.mlaw) currentIncomingFlightData.mlaw = p.mlaw;
-            if (p.fuel_block) currentIncomingFlightData.to_fuel = p.fuel_block;
-            if (p.fuel_trip) currentIncomingFlightData.trip_fuel = p.fuel_trip;
+            currentIncomingFlightData.fuel_block = p.fuel_block || '';
+            currentIncomingFlightData.fuel_taxi = p.fuel_taxi || '';
+            currentIncomingFlightData.to_fuel = computeTakeoffFuel(p.fuel_block, p.fuel_taxi, p.to_fuel || '');
+            currentIncomingFlightData.trip_fuel = p.fuel_trip || '';
+            if (p.cargo) currentIncomingFlightData.cargo = p.cargo;
+            if (p.mail) currentIncomingFlightData.mail = p.mail;
             updateActiveFlightBadge(p.from, p.to, p.flight_no, p.flight_date || p.calc_date, p.ac_num, p.dep_time);
         }
     });

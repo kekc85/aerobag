@@ -356,3 +356,5 @@
   * `app.js`: добавлена `B777_200ER_PALLET_CONFIG` (`11P`, `12P`, `13P`, `21P`, `23P`, `24P` в `FWD`) и подключена к `RA-73340`, `RA-73341`, `RA-73272`, `RA-73347` и дефолтам `B777-200ER`/`772`, синхронизировано с `Parser Aviabit/aerobag`.
 - Поддержка палетных позиций и перекрытий PMC/PAG для B777-300ER (`03.12.2026`):
   * `app.js`: добавлена `B777_300ER_PALLET_CONFIG` (`11P..25P` в `FWD`, `31P..42P` в `AFT`, вкл. тройные перекрытия `34P` и `41P`) и подключена к `RA-73342`, `RA-73847` и дефолтам `B777-300ER`/`773`, синхронизировано с `Parser Aviabit/aerobag`.
+- Сквозная синхронизация топлива, экипажа, DOW/DOI из AeroPlan 2.0 (`v12.2.44`, 06.12.2026):
+  * `app.js` / `index.html`: исправлено двойное вычитание руления (раздельное хранение `fuel_block`, `fuel_taxi`, `to_fuel` + `computeTakeoffFuel`); добавлены `fetchLatestAeroPlanShiftFlights` и `applyAeroPlanDataToPrediction` — при выборе рейса в истории и перед `openWbLoadsheet` подтягиваются актуальные данные AeroPlan 2.0 с высшим приоритетом; `loadFleetWb` берет актуальный `fleet_wb.json` с сервера `plan_2` / `plan`; при ручном выборе борта ставится `ac_num_manual`.
